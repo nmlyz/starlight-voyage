@@ -1,65 +1,96 @@
-// Synthesised ship sounds: every beep and chime is made in code with the
-// Web Audio API, so the game ships no audio files and needs no network.
+// Sound, synthesized live with the Web Audio API.
+// No audio files, no network: every beep is an oscillator built here.
 
 export function createAudio() {
   const audio = {
     ctx: null,
     muted: false,
-    enabled: false,
+    thrustGain: null,
+    thrustOsc: null,
+    padGain: null,
   };
-  audio.unlock = function unlock() {
-    if (audio.enabled) return;
+
+  audio.ensure = () => {
+    if (audio.ctx) {
+      if (audio.ctx.state === 'suspended') audio.ctx.resume();
+      return true;
+    }
     try {
       const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return false;
       audio.ctx = new Ctx();
-      audio.enabled = true;
-    } catch {
-      audio.enabled = false;
+      // A low bed of sound under everything, barely there.
+      const pad = audio.ctx.createOscillator();
+      pad.type = 'sine';
+      pad.frequency.value = 55;
+      const pad2 = audio.ctx.createOscillator();
+      pad2.type = 'sine';
+      pad2.frequency.value = 82.5;
+      audio.padGain = audio.ctx.createGain();
+      audio.padGain.gain.value = 0.018;
+      pad.connect(audio.padGain);
+      pad2.connect(audio.padGain);
+      audio.padGain.connect(audio.ctx.destination);
+      pad.start();
+      pad2.start();
+      // Thrust rumble, silent until the engine burns.
+      audio.thrustOsc = audio.ctx.createOscillator();
+      audio.thrustOsc.type = 'sawtooth';
+      audio.thrustOsc.frequency.value = 48;
+      audio.thrustGain = audio.ctx.createGain();
+      audio.thrustGain.gain.value = 0;
+      audio.thrustOsc.connect(audio.thrustGain);
+      audio.thrustGain.connect(audio.ctx.destination);
+      audio.thrustOsc.start();
+      return true;
+    } catch (err) {
+      return false;
     }
   };
-  audio.toggleMute = function toggleMute() {
-    audio.muted = !audio.muted;
-    return audio.muted;
+
+  audio.setMuted = (muted) => {
+    audio.muted = muted;
+    if (audio.ctx) audio.ctx.suspend();
+    if (!muted && audio.ctx) audio.ctx.resume();
   };
-  function tone(freq, dur, type, gain, slideTo) {
-    if (!audio.enabled || audio.muted || !audio.ctx) return;
-    const t0 = audio.ctx.currentTime;
+
+  audio.setThrust = (on) => {
+    if (!audio.ctx || !audio.thrustGain) return;
+    const target = on && !audio.muted ? 0.05 : 0;
+    audio.thrustGain.gain.setTargetAtTime(target, audio.ctx.currentTime, 0.08);
+  };
+
+  function blip(freq, dur, type, vol, slideTo) {
+    if (!audio.ctx || audio.muted) return;
+    const now = audio.ctx.currentTime;
     const osc = audio.ctx.createOscillator();
-    const g = audio.ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, t0);
-    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
-    g.gain.setValueAtTime(gain, t0);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    osc.connect(g);
-    g.connect(audio.ctx.destination);
-    osc.start(t0);
-    osc.stop(t0 + dur + 0.02);
+    const gain = audio.ctx.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.setValueAtTime(freq, now);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
+    gain.gain.setValueAtTime(vol || 0.12, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(gain);
+    gain.connect(audio.ctx.destination);
+    osc.start(now);
+    osc.stop(now + dur + 0.02);
   }
-  audio.blip = function blip() {
-    tone(880, 0.07, 'sine', 0.05);
+
+  audio.ping = () => { audio.ensure(); blip(880, 0.5, 'sine', 0.1, 440); };
+  audio.chime = () => {
+    audio.ensure();
+    blip(523, 0.35, 'sine', 0.12);
+    setTimeout(() => blip(784, 0.5, 'sine', 0.12), 110);
   };
-  audio.scan = function scan() {
-    tone(320, 0.55, 'sine', 0.06, 1180);
+  audio.clunk = () => { audio.ensure(); blip(160, 0.25, 'square', 0.08, 90); };
+  audio.alarm = () => {
+    audio.ensure();
+    blip(220, 0.3, 'sawtooth', 0.1, 180);
+    setTimeout(() => blip(220, 0.3, 'sawtooth', 0.1, 180), 220);
   };
-  audio.surveyTick = function surveyTick() {
-    tone(1200, 0.05, 'square', 0.025);
-  };
-  audio.discovery = function discovery() {
-    tone(523, 0.16, 'sine', 0.07);
-    setTimeout(() => tone(784, 0.2, 'sine', 0.07), 120);
-    setTimeout(() => tone(1046, 0.3, 'sine', 0.06), 260);
-  };
-  audio.thud = function thud() {
-    tone(90, 0.18, 'triangle', 0.12, 45);
-  };
-  audio.alarm = function alarm() {
-    tone(440, 0.14, 'square', 0.05, 330);
-    setTimeout(() => tone(440, 0.14, 'square', 0.05, 330), 180);
-  };
-  audio.win = function win() {
-    const notes = [523, 659, 784, 1046, 1318];
-    notes.forEach((n, i) => setTimeout(() => tone(n, 0.35, 'sine', 0.07), i * 140));
+  audio.win = () => {
+    audio.ensure();
+    [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => blip(f, 0.6, 'sine', 0.12), i * 140));
   };
   return audio;
 }

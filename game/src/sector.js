@@ -1,207 +1,253 @@
-// The Veil Sector: eight star systems, their planets, anomalies and asteroid
-// belts, all drawn from one seed. Same seed, same sector, every expedition.
+// The sector: eight star systems grown from one seed.
+// Same seed, same stars, same worlds, same wreckage — always.
 
-import { makeRng, clamp } from './rng.js';
-import {
-  SYSTEM_NAMES,
-  STAR_NAMES,
-  PLANET_SUFFIXES,
-  PLANET_TYPES,
-  ANOMALY_DEFS,
-} from './names.js';
+import { hashSeed, makeRng, range, rangeInt, pick, chance, shuffle } from './random.js';
+import { makeSystemName, worldName, pickStarKind, pickWorldKind } from './names.js';
 
-export const SECTOR_W = 6400;
-export const SECTOR_H = 4400;
+export const SECTOR_SEED_TEXT = 'starlight-voyage-1';
+export const SECTOR_WIDTH = 4400;
+export const SECTOR_HEIGHT = 3000;
+export const SYSTEM_COUNT = 8;
+export const BEACON_SYSTEM_INDEX = 7;
 
-const STAR_COLORS = [
-  { core: '#fff3c4', glow: '#ffd76a' },
-  { core: '#ffe9b8', glow: '#ff9d4d' },
-  { core: '#e8f2ff', glow: '#9cc8ff' },
-  { core: '#ffd9c4', glow: '#ff7a5c' },
-  { core: '#fff8e0', glow: '#ffe27a' },
-  { core: '#e0f0ff', glow: '#7ab8ff' },
-  { core: '#ffe2b8', glow: '#ffab5c' },
-  { core: '#f2e8ff', glow: '#b48cff' },
+// Hand-placed anchor points; the seed only jitters them, so the sector
+// keeps its shape while every detail inside it changes with the seed.
+const ANCHORS = [
+  { x: 620, y: 620 },
+  { x: 1520, y: 520 },
+  { x: 2420, y: 660 },
+  { x: 3320, y: 560 },
+  { x: 820, y: 1760 },
+  { x: 1720, y: 1960 },
+  { x: 2620, y: 1780 },
+  { x: 3620, y: 2260 },
 ];
 
-// Fixed layout anchors so the sector always reads as a journey: home at the
-// left, the beacon system far to the right, the rest spread between.
-const SYSTEM_ANCHORS = [
-  { x: 700, y: 2200 },
-  { x: 1750, y: 1050 },
-  { x: 1900, y: 3300 },
-  { x: 2950, y: 2050 },
-  { x: 3100, y: 800 },
-  { x: 4200, y: 3150 },
-  { x: 4650, y: 1500 },
-  { x: 5700, y: 2350 },
-];
-
-export function buildSector(seed) {
+export function buildSector(seedText) {
+  const seed = hashSeed(seedText || SECTOR_SEED_TEXT);
   const rng = makeRng(seed);
-  const systems = SYSTEM_ANCHORS.map((anchor, i) => {
-    const starColor = STAR_COLORS[i % STAR_COLORS.length];
-    const planetCount = i === 0 ? 2 : rng.int(2, 4);
-    const usedTypes = new Set();
-    const planets = [];
+  const systems = [];
+
+  for (let i = 0; i < SYSTEM_COUNT; i++) {
+    const anchor = ANCHORS[i];
+    const system = {
+      id: 'sys-' + i,
+      index: i,
+      name: makeSystemName(rng, i),
+      x: anchor.x + range(rng, -70, 70),
+      y: anchor.y + range(rng, -60, 60),
+      star: null,
+      bodies: [],
+      surveyed: false,
+    };
+    const starKind = pickStarKind(rng);
+    system.star = {
+      kind: starKind.kind,
+      label: starKind.label,
+      color: starKind.color,
+      glow: starKind.glow,
+      radius: range(rng, 44, 62),
+    };
+
+    const planetCount = rangeInt(rng, 2, 4);
+    let orbit = range(rng, 190, 230);
     for (let p = 0; p < planetCount; p++) {
-      let type = rng.pick(PLANET_TYPES);
-      let guard = 0;
-      while (usedTypes.has(type.key) && guard++ < 8) type = rng.pick(PLANET_TYPES);
-      usedTypes.add(type.key);
-      const orbit = 170 + p * rng.range(120, 170) + rng.range(0, 40);
-      planets.push({
-        id: `sys${i}-p${p}`,
-        name: `${SYSTEM_NAMES[i]} ${PLANET_SUFFIXES[p]}`,
-        system: i,
-        type: type.key,
-        label: type.label,
-        colors: type.colors,
-        blurb: type.blurb,
-        baseSurvey: type.survey,
+      orbit += range(rng, 95, 150);
+      const worldKind = pickWorldKind(rng);
+      const body = {
+        id: system.id + '-b' + p,
+        systemId: system.id,
+        kind: 'planet',
+        worldKind: worldKind.kind,
+        label: worldKind.label,
+        name: worldName(system.name, p),
         orbit,
-        orbitAngle: rng.range(0, Math.PI * 2),
-        orbitSpeed: rng.range(0.008, 0.03) * (rng.chance(0.5) ? 1 : -1),
-        radius: type.key === 'gas' || type.key === 'ringed' ? rng.range(42, 56) : rng.range(20, 34),
-        ringed: type.key === 'ringed',
-        moons: rng.chance(0.45) ? rng.int(1, 2) : 0,
+        angle: range(rng, 0, Math.PI * 2),
+        orbitSpeed: range(rng, 0.008, 0.02) * (chance(rng, 0.5) ? 1 : -1),
+        size: range(rng, 14, 30),
+        colors: worldKind.colors,
+        science: rangeInt(rng, worldKind.science[0], worldKind.science[1]),
         surveyed: false,
-        scanned: false,
-        value: type.survey + rng.int(0, 8),
-        x: 0,
-        y: 0,
-      });
+        revealed: false,
+        moon: null,
+      };
+      if (chance(rng, 0.45)) {
+        body.moon = {
+          name: body.name + ' moon',
+          orbit: body.size + range(rng, 16, 26),
+          angle: range(rng, 0, Math.PI * 2),
+          speed: range(rng, 0.15, 0.4),
+          size: range(rng, 4, 7),
+          color: '#c8ccd4',
+        };
+      }
+      system.bodies.push(body);
     }
-    return {
-      id: i,
-      name: SYSTEM_NAMES[i],
-      starName: STAR_NAMES[i],
-      x: anchor.x + rng.range(-90, 90),
-      y: anchor.y + rng.range(-90, 90),
-      starRadius: rng.range(46, 62),
-      starColor,
-      planets,
-      charted: false,
-    };
-  });
-
-  // Anomalies are placed between systems so reaching one is a detour decision.
-  const anomalies = ANOMALY_DEFS.map((def, i) => {
-    const spots = [
-      { x: 1350, y: 2150 },
-      { x: 3600, y: 2050 },
-      { x: 2500, y: 1400 },
-      { x: 5100, y: 2900 },
-    ];
-    const spot = spots[i];
-    return {
-      id: `anom-${def.key}`,
-      key: def.key,
-      label: def.label,
-      icon: def.icon,
-      blurb: def.blurb,
-      x: spot.x + rng.range(-80, 80),
-      y: spot.y + rng.range(-80, 80),
-      visited: false,
-      pulse: rng.range(0, Math.PI * 2),
-    };
-  });
-
-  // Asteroid belts: hazards strung across the busiest lanes.
-  const asteroids = [];
-  const beltCenters = [
-    { x: 2400, y: 2600, n: 26 },
-    { x: 3900, y: 1200, n: 22 },
-    { x: 5100, y: 2050, n: 18 },
-  ];
-  for (const belt of beltCenters) {
-    for (let i = 0; i < belt.n; i++) {
-      const a = rng.range(0, Math.PI * 2);
-      const r = rng.range(0, 260);
-      asteroids.push({
-        x: clamp(belt.x + Math.cos(a) * r, 80, SECTOR_W - 80),
-        y: clamp(belt.y + Math.sin(a) * r * 0.7, 80, SECTOR_H - 80),
-        radius: rng.range(7, 20),
-        angle: rng.range(0, Math.PI * 2),
-        spin: rng.range(-0.4, 0.4),
-        vx: rng.range(-6, 6),
-        vy: rng.range(-6, 6),
-        shade: rng.range(0.35, 0.75),
-      });
-    }
+    systems.push(system);
   }
 
-  // Background stars and nebulae, fixed by the same seed.
-  const stars = [];
-  for (let i = 0; i < 520; i++) {
-    stars.push({
-      x: rng.range(0, SECTOR_W),
-      y: rng.range(0, SECTOR_H),
-      r: rng.range(0.5, 1.8),
-      layer: rng.int(0, 2),
-      twinkle: rng.range(0, Math.PI * 2),
-      warm: rng.chance(0.25),
-    });
-  }
-  const nebulae = [];
-  const nebColors = ['64, 90, 180', '140, 70, 160', '40, 120, 130', '180, 90, 70'];
-  for (let i = 0; i < 9; i++) {
-    nebulae.push({
-      x: rng.range(300, SECTOR_W - 300),
-      y: rng.range(300, SECTOR_H - 300),
-      r: rng.range(320, 640),
-      color: nebColors[i % nebColors.length],
-      alpha: rng.range(0.05, 0.1),
+  // Anomalies: one per chosen system, placed off the planet lanes.
+  placeAnomaly(systems[1], rng, 'derelict', 640, 1.1);
+  placeAnomaly(systems[5], rng, 'derelict', 700, 2.4);
+  placeAnomaly(systems[3], rng, 'signal', 610, 4.0);
+  placeAnomaly(systems[6], rng, 'ruins', 660, 5.2);
+  placeBelt(systems[2], rng);
+  placeBelt(systems[4], rng);
+
+  // The Beacon waits in the far system, past every other star.
+  const beaconSystem = systems[BEACON_SYSTEM_INDEX];
+  beaconSystem.bodies.push({
+    id: beaconSystem.id + '-beacon',
+    systemId: beaconSystem.id,
+    kind: 'beacon',
+    worldKind: 'beacon',
+    label: 'The Beacon',
+    name: 'Beacon of ' + beaconSystem.name,
+    orbit: 430,
+    angle: 2.6,
+    orbitSpeed: 0.006,
+    size: 26,
+    colors: ['#ffd94d', '#fff3b0', '#e8a81a'],
+    science: 40,
+    surveyed: false,
+    revealed: false,
+    moon: null,
+  });
+
+  // Background stars, fixed to the sector so the sky never shifts.
+  const sky = [];
+  for (let i = 0; i < 320; i++) {
+    sky.push({
+      x: rng() * SECTOR_WIDTH,
+      y: rng() * SECTOR_HEIGHT,
+      size: range(rng, 0.6, 2.2),
+      phase: range(rng, 0, Math.PI * 2),
+      warm: chance(rng, 0.25),
     });
   }
 
   return {
+    seedText: seedText || SECTOR_SEED_TEXT,
     seed,
-    width: SECTOR_W,
-    height: SECTOR_H,
+    width: SECTOR_WIDTH,
+    height: SECTOR_HEIGHT,
     systems,
-    anomalies,
-    asteroids,
-    stars,
-    nebulae,
-    // The Beacon of the First Cartographers waits in the farthest system.
-    beaconSystem: 7,
-    beaconRevealed: false,
+    sky,
+    beaconSystemId: beaconSystem.id,
+    beaconBodyId: beaconSystem.id + '-beacon',
   };
 }
 
-// Advance every orbiting body by dt seconds of game time.
-export function updateSector(sector, dt) {
-  for (const system of sector.systems) {
-    for (const planet of system.planets) {
-      planet.orbitAngle += planet.orbitSpeed * dt;
-      planet.x = system.x + Math.cos(planet.orbitAngle) * planet.orbit;
-      planet.y = system.y + Math.sin(planet.orbitAngle) * planet.orbit;
-    }
-  }
-  for (const a of sector.asteroids) {
-    a.x += a.vx * dt;
-    a.y += a.vy * dt;
-    a.angle += a.spin * dt;
-    if (a.x < 40) a.x = SECTOR_W - 40;
-    if (a.x > SECTOR_W - 40) a.x = 40;
-    if (a.y < 40) a.y = SECTOR_H - 40;
-    if (a.y > SECTOR_H - 40) a.y = 40;
-  }
-  for (const anom of sector.anomalies) anom.pulse += dt;
+function placeAnomaly(system, rng, kind, orbit, angle) {
+  const titles = {
+    derelict: 'Drifting hulk',
+    signal: 'Uncharted signal',
+    ruins: 'Old ruins',
+  };
+  system.bodies.push({
+    id: system.id + '-' + kind,
+    systemId: system.id,
+    kind,
+    worldKind: kind,
+    label: titles[kind],
+    name: titles[kind] + ' · ' + system.name,
+    orbit,
+    angle,
+    orbitSpeed: 0.004,
+    size: kind === 'ruins' ? 22 : 18,
+    colors: kind === 'derelict' ? ['#8a94a8', '#5a6478', '#b8c0d0']
+      : kind === 'signal' ? ['#7fe8d0', '#2fb89f', '#c8fff2']
+      : ['#d0a05a', '#8f6a2a', '#e8c88f'],
+    science: kind === 'derelict' ? 6 : kind === 'signal' ? 12 : 25,
+    surveyed: false,
+    revealed: false,
+    moon: null,
+  });
 }
 
-export function nearestSystem(sector, x, y) {
-  let best = null;
-  let bestD = Infinity;
-  for (const s of sector.systems) {
-    const dx = s.x - x;
-    const dy = s.y - y;
-    const d = dx * dx + dy * dy;
-    if (d < bestD) {
-      bestD = d;
-      best = s;
-    }
+function placeBelt(system, rng) {
+  const rocks = [];
+  for (let i = 0; i < 90; i++) {
+    rocks.push({
+      angle: rng() * Math.PI * 2,
+      offset: range(rng, -34, 34),
+      size: range(rng, 3, 9),
+      shade: range(rng, 0.35, 0.8),
+    });
   }
-  return best;
+  system.bodies.push({
+    id: system.id + '-belt',
+    systemId: system.id,
+    kind: 'belt',
+    worldKind: 'belt',
+    label: 'Asteroid belt',
+    name: 'Belt of ' + system.name,
+    orbit: range(rng, 560, 640),
+    angle: 0,
+    orbitSpeed: 0,
+    size: 0,
+    colors: ['#9a8a7a', '#7a6a5a', '#b8a894'],
+    science: 0,
+    surveyed: false,
+    revealed: false,
+    moon: null,
+    rocks,
+  });
+}
+
+export function bodyPosition(system, body, time) {
+  const angle = body.angle + body.orbitSpeed * time;
+  return {
+    x: system.x + Math.cos(angle) * body.orbit,
+    y: system.y + Math.sin(angle) * body.orbit,
+  };
+}
+
+export function moonPosition(system, body, time) {
+  const p = bodyPosition(system, body, time);
+  const angle = body.moon.angle + body.moon.speed * time;
+  return {
+    x: p.x + Math.cos(angle) * body.moon.orbit,
+    y: p.y + Math.sin(angle) * body.moon.orbit,
+  };
+}
+
+export function surveyableBodies(system) {
+  return system.bodies.filter((b) => b.science > 0);
+}
+
+export function systemSurveyed(system) {
+  const list = surveyableBodies(system);
+  return list.length > 0 && list.every((b) => b.surveyed);
+}
+
+export function countSurveyedSystems(sector) {
+  return sector.systems.filter((s) => systemSurveyed(s)).length;
+}
+
+export function findBody(sector, bodyId) {
+  for (const system of sector.systems) {
+    const found = system.bodies.find((b) => b.id === bodyId);
+    if (found) return { system, body: found };
+  }
+  return null;
+}
+
+export function findSystem(sector, systemId) {
+  return sector.systems.find((s) => s.id === systemId) || null;
+}
+
+export function totalScience(sector) {
+  let sum = 0;
+  for (const system of sector.systems) {
+    for (const body of system.bodies) sum += body.science;
+  }
+  return sum;
+}
+
+export function sectorToJson(sector) {
+  return JSON.stringify(sector, (key, value) => {
+    if (key === 'rocks') return value.length;
+    return value;
+  });
 }

@@ -1,10 +1,10 @@
-# starlight-voyage
+# Starlight Voyage
 
-[![make.fun · best-space-exploration-game-20261204-1200](https://make.fun/badge/best-space-exploration-game-20261204-1200.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
-[![rank](https://make.fun/badge/best-space-exploration-game-20261204-1200/nmlyz/starlight-voyage/rank.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
-[![reward](https://make.fun/badge/best-space-exploration-game-20261204-1200/nmlyz/starlight-voyage/reward.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
+[![Make the best space exploration game](https://make.fun/badge/best-space-exploration-game-20261204-1200.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200)
+[![Rank](https://make.fun/badge/best-space-exploration-game-20261204-1200/nmlyz/starlight-voyage/rank.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200)
+[![Reward](https://make.fun/badge/best-space-exploration-game-20261204-1200/nmlyz/starlight-voyage/reward.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200)
 
-Starlight Voyage is a 2D space exploration game that runs offline in a desktop browser. You fly the survey ship SS Meridian across the Veil Sector — eight procedurally generated star systems — scanning worlds, surveying planets, visiting anomalies, and managing fuel, hull and supplies against the clock to find the Beacon of the First Cartographers.
+A 2D space exploration game for the desktop browser. Pilot the survey ship Kestrel across eight star systems, chart unknown worlds on a tight budget of fuel, hull and supplies, and find the Beacon waiting in the far system.
 
 ## Run it
 
@@ -12,30 +12,33 @@ Starlight Voyage is a 2D space exploration game that runs offline in a desktop b
 node serve.ts
 ```
 
-Then open http://localhost:8080 in a desktop browser.
+Then open http://localhost:8080 in a desktop browser. The game is static files only and makes no network requests.
 
-## How it plays
+## How to play
 
-- **Fly** with W A S D or the arrow keys (thrust and steer with real drift), or click anywhere to plot a course and let the autopilot fly it.
-- **Scan** with E: a pulse reveals the worlds in range, their type and their survey value. Scanning costs fuel.
-- **Survey** with F: hold near a world to survey it. Surveying earns science and costs a sol of supplies.
-- **Decide your route**: fuel, hull and supplies are all finite. Skim a star's corona to refuel at the cost of hull; the derelict SS Kestrel carries fuel; the ruins of the First Cartographers carry science and risk.
-- **Find the Beacon**: follow the Long Signal, or chart five systems to triangulate its bearing, then survey Beacon Prime in the Veyl's End system to complete the expedition.
-- **Sector map** with M shows every system, what is charted, and where your ship is. P pauses, H opens the field manual, X mutes.
+- **W A S D / arrow keys** — thrust and steer (the ship drifts; plan your burns)
+- **Click** — autopilot to that point, or to a system from the sector map
+- **E** — scan nearby space to reveal worlds and anomalies (costs fuel)
+- **F** — survey: hold still beside a world until the ring completes (costs 1 supply, pays science)
+- **Space** — brake
+- **M** — sector map · **P** — pause · **H** — help · **U** — sound on/off
 
-Everything — the sector, the planets, the anomalies, the sounds — is generated in code from a single seed, so the same seed always builds the same sector. No network request is made at any point; all art is drawn on canvas and all sound is synthesised with the Web Audio API.
+Fuel, hull and supplies all run out, and any one of them ends the expedition. Skim a star's corona to refuel at the cost of hull. Derelict hulks carry fuel and salvage, strange signals point at the Beacon, and old ruins pay science with a risk to the hull. Survey five systems to triangulate the Beacon's system, or follow a signal's bearing — then survey the Beacon itself to finish.
 
-## Layout
+## Structure
 
-- `game/` — the playable game as static files (`index.html`, `styles.css`, `src/`)
-- `main.ts` — copies `game/` and `screenshots/` to the output directory and writes the dossier
-- `screenshots/` — captures of the game running in a desktop browser
-- `serve.ts` — a small static server for local play
+- `game/index.html` — the page, `game/styles.css` — page chrome
+- `game/src/boot.js` — canvas, game loop and key/click wiring
+- `game/src/sector.js` — the eight-system sector, grown from one seed
+- `game/src/random.js` — seeded random numbers · `game/src/names.js` — system and world names
+- `game/src/physics.js` — thrust, drift and autopilot
+- `game/src/input.js` — keyboard and mouse · `game/src/audio.js` — synthesized sound
+- `game/src/expedition.js` — budgets, scanning, surveying, anomalies, winning
+- `game/src/render.js` — everything drawn on the canvas
+- `game/src/shots.js` — the four staged scenes used for the screenshots
+- `main.ts` — writes the submission output (`game/`, `screenshots/`, `dossier.json`)
+- `serve.ts` — local static server
 
 ## License
 
 MIT — see [LICENSE](LICENSE).
-
----
-
-<sub>Entered on [make.fun](https://make.fun/?ref=23ae7fx0&utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)</sub>

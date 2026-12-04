@@ -1,109 +1,73 @@
-// Name banks for the Veil Sector: every system, planet and discovery is named
-// from these lists, so the sector reads as a place with a history, not a grid.
+// Names for the sector: star systems, worlds, and strange things found
+// drifting between them. All invented; nothing borrowed from another game.
 
-export const SYSTEM_NAMES = [
-  'Thessa', 'Kaveri', 'Ostro', 'Mirell', 'Sable Reach', 'Ilyra', 'Dunharrow', "Veyl's End",
+const SYSTEM_FIRST = [
+  'Vel', 'Kes', 'Tha', 'Ond', 'Mir', 'Sol', 'Ash', 'Bel',
+  'Cor', 'Dra', 'Fen', 'Hal', 'Ith', 'Jor', 'Kal', 'Lum',
 ];
 
-export const STAR_NAMES = [
-  'Thessa Prime', 'Kaveri', 'Ostro', 'Mirell', 'Sable', 'Ilyra', 'Dunharrow', 'Veyl',
+const SYSTEM_SECOND = [
+  'ara', 'eth', 'ora', 'in', 'a', 'is', 'ur', 'en',
+  'ath', 'or', 'iel', 'an', 'ys', 'oth', 'ae', 'um',
 ];
 
-export const PLANET_SUFFIXES = ['I', 'II', 'III', 'IV', 'V'];
-
-export const PLANET_TYPES = [
-  {
-    key: 'ocean',
-    label: 'Ocean World',
-    colors: ['#1d6fb8', '#2f9be8', '#0d4d85', '#7fd4ff'],
-    survey: 22,
-    blurb: 'liquid water under a thin sky — the surveyor’s prize',
-  },
-  {
-    key: 'terran',
-    label: 'Terran World',
-    colors: ['#3f8f4f', '#7ec850', '#2c6b3a', '#cfe8a8'],
-    survey: 26,
-    blurb: 'green continents, breathable air, open ground',
-  },
-  {
-    key: 'desert',
-    label: 'Desert World',
-    colors: ['#c98f3d', '#e8b96a', '#8a5a1d', '#f2d49b'],
-    survey: 16,
-    blurb: 'dunes to the horizon, old riverbeds, dry wind',
-  },
-  {
-    key: 'ice',
-    label: 'Ice World',
-    colors: ['#bcd8e8', '#e8f4fa', '#7fa8c0', '#ffffff'],
-    survey: 18,
-    blurb: 'a frozen ocean with warm vents underneath',
-  },
-  {
-    key: 'volcanic',
-    label: 'Volcanic World',
-    colors: ['#8a2f1d', '#d8542f', '#3d1408', '#ffb347'],
-    survey: 20,
-    blurb: 'fresh lava fields, sulphur skies, restless ground',
-  },
-  {
-    key: 'gas',
-    label: 'Gas Giant',
-    colors: ['#c9a35f', '#e8cf8f', '#8a6a2f', '#f2e2b8'],
-    survey: 14,
-    blurb: 'banded clouds a thousand kilometres deep',
-  },
-  {
-    key: 'barren',
-    label: 'Barren World',
-    colors: ['#8d8d94', '#b8b8c0', '#55555e', '#d8d8de'],
-    survey: 10,
-    blurb: 'cratered rock, thin air, long silence',
-  },
-  {
-    key: 'ringed',
-    label: 'Ringed Giant',
-    colors: ['#a8875f', '#d8b98a', '#6b4d2a', '#f0d9a8'],
-    survey: 24,
-    blurb: 'rings of bright ice, shepherd moons, deep gravity',
-  },
+const WORLD_KINDS = [
+  { kind: 'garden', label: 'Garden world', colors: ['#5fb86a', '#3e8f5a', '#8fd0a0'], science: [12, 18] },
+  { kind: 'ocean', label: 'Ocean world', colors: ['#3f7fd0', '#2b5ea8', '#7fb8e8'], science: [10, 16] },
+  { kind: 'desert', label: 'Desert world', colors: ['#d0a05a', '#b0823e', '#e8c88f'], science: [8, 14] },
+  { kind: 'ice', label: 'Ice world', colors: ['#bcd8e8', '#8fb8d0', '#e8f4fa'], science: [8, 13] },
+  { kind: 'rocky', label: 'Rocky world', colors: ['#9a8a7a', '#7a6a5a', '#b8a894'], science: [6, 11] },
+  { kind: 'lava', label: 'Volcanic world', colors: ['#d05a3a', '#8f2f1a', '#f08a5a'], science: [9, 15] },
+  { kind: 'gas', label: 'Gas giant', colors: ['#d0b078', '#a8845a', '#e8d0a0'], science: [7, 12] },
+  { kind: 'storm', label: 'Storm world', colors: ['#8a7fd0', '#5a4f9f', '#b8a8e8'], science: [9, 14] },
 ];
 
-export const ANOMALY_DEFS = [
-  {
-    key: 'derelict',
-    label: 'Derelict — SS Kestrel',
-    icon: 'derelict',
-    blurb: 'a lost survey ship, cold and dark, tanks half full',
-  },
-  {
-    key: 'ruins',
-    label: 'Ruins of the First Cartographers',
-    icon: 'ruins',
-    blurb: 'stone arcs older than any chart, humming faintly',
-  },
-  {
-    key: 'comet',
-    label: 'Comet Halcyon',
-    icon: 'comet',
-    blurb: 'a bright wanderer, rich in water ice and metals',
-  },
-  {
-    key: 'signal',
-    label: 'The Long Signal',
-    icon: 'signal',
-    blurb: 'a repeating pulse from beyond the sector rim',
-  },
+const STAR_KINDS = [
+  { kind: 'amber', color: '#ffb347', glow: '#ff8c1a', label: 'Amber star' },
+  { kind: 'white', color: '#f4f8ff', glow: '#cfe0ff', label: 'White star' },
+  { kind: 'ember', color: '#ff7a4d', glow: '#e84a1a', label: 'Ember star' },
+  { kind: 'teal', color: '#7fe8d0', glow: '#2fb89f', label: 'Teal star' },
+  { kind: 'violet', color: '#c09ff0', glow: '#8a5fd0', label: 'Violet star' },
+  { kind: 'gold', color: '#ffd94d', glow: '#e8a81a', label: 'Gold star' },
 ];
 
-export const DISCOVERY_LINES = [
-  'strange tides pull at the instruments',
-  'the spectroscope finds something no chart mentions',
-  'old stone, older than the expedition itself',
-  'a signal answers the scan, then goes quiet',
-  'the crew logs it twice, just to be sure',
-  'dust here remembers a sea',
-  'the readings do not match any known world',
-  'something below the ice is warm',
-];
+const ANOMALY_TITLES = {
+  derelict: 'Drifting hulk',
+  signal: 'Uncharted signal',
+  ruins: 'Old ruins',
+  belt: 'Asteroid belt',
+  beacon: 'The Beacon',
+};
+
+export function makeSystemName(rng, index) {
+  const first = SYSTEM_FIRST[index % SYSTEM_FIRST.length];
+  const second = SYSTEM_SECOND[Math.floor(rng() * SYSTEM_SECOND.length)];
+  return first + second;
+}
+
+export function worldName(systemName, orbit) {
+  const letters = 'bcdefgh';
+  return systemName + ' ' + letters[orbit % letters.length];
+}
+
+export function pickStarKind(rng) {
+  return STAR_KINDS[Math.floor(rng() * STAR_KINDS.length)];
+}
+
+export function pickWorldKind(rng) {
+  return WORLD_KINDS[Math.floor(rng() * WORLD_KINDS.length)];
+}
+
+export function anomalyTitle(kind) {
+  return ANOMALY_TITLES[kind] || kind;
+}
+
+export function starKindLabel(kind) {
+  const found = STAR_KINDS.find((s) => s.kind === kind);
+  return found ? found.label : 'Star';
+}
+
+export function worldKindLabel(kind) {
+  const found = WORLD_KINDS.find((w) => w.kind === kind);
+  return found ? found.label : 'World';
+}
